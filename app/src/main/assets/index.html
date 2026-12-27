@@ -49,6 +49,36 @@
       line-height: 1.25; overflow-wrap: anywhere;
     }
     .empty { grid-column: 1 / -1; padding: 30px; text-align: center; color: #687582; }
+
+    /* Модален прозорец с описание на рода */
+    .card { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
+    .card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px #172b3a20; }
+    .card:focus-visible { outline: 3px solid #477da8; outline-offset: 3px; }
+    #genus-modal {
+      position: fixed; inset: 0; z-index: 1000; display: none;
+      align-items: center; justify-content: center;
+      padding: 20px; background: rgba(15, 25, 35, .62);
+    }
+    #genus-modal.open { display: flex; }
+    .modal-panel {
+      position: relative; width: min(100%, 620px); max-height: min(82vh, 720px);
+      overflow-y: auto; background: #fff; border-radius: 16px;
+      padding: 28px; box-shadow: 0 18px 60px #0004;
+    }
+    .modal-panel h2 { margin: 0 42px 16px 0; font-size: clamp(22px, 4vw, 29px); }
+    #modal-description { margin: 0; color: #344250; font-size: 17px; line-height: 1.65; white-space: pre-wrap; }
+    #modal-close {
+      position: absolute; top: 12px; right: 14px; width: 40px; height: 40px;
+      border: 0; border-radius: 50%; background: #edf2f5; color: #263746;
+      font-size: 27px; line-height: 1; cursor: pointer;
+    }
+    #modal-close:hover { background: #dfe8ee; }
+    @media (max-width: 600px) {
+      #genus-modal { padding: 12px; }
+      .modal-panel { padding: 24px 20px; border-radius: 13px; }
+      #modal-description { font-size: 16px; }
+    }
+
     @media (max-width: 600px) {
       body { padding: 16px 10px calc(20px + env(safe-area-inset-bottom)); }
       header { margin-bottom: 16px; }
@@ -73,11 +103,91 @@
 
   <main id="gallery"></main>
 
+  <div id="genus-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <section class="modal-panel">
+      <button id="modal-close" type="button" aria-label="Затвори">×</button>
+      <h2 id="modal-title"></h2>
+      <p id="modal-description"></p>
+    </section>
+  </div>
+
   <script src="data2.js"></script>
   <script>
     const gallery = document.getElementById("gallery");
     const search = document.getElementById("search");
     const count = document.getElementById("count");
+    const modal = document.getElementById("genus-modal");
+    const modalTitle = document.getElementById("modal-title");
+    const modalDescription = document.getElementById("modal-description");
+    const modalClose = document.getElementById("modal-close");
+
+    // Описанията са взети от PDF файла „Syrphidae_42_roda“.
+    const genusDescriptions = {
+    "Baccha": "Абдомен нишковиден, T2 и T3 много по-тесни от скутелума; алула рудиментарна; очи и ариста голи (7, 9)",
+    "Chrysotoxum": "Антени поне колкото главата, 3-то членче ≥3 пъти по-дълго от високо; скутелум жълт/оранжев; T3–T4 с „ръбче“ (5)",
+    "Didea": "R4+5 силно извита в r5; мезанепистернит 2 черен или жълт според вида; метастернум окосмен; косми под задната стигма (18, 30)",
+    "Doros": "Мезоскутум с жълта странична ивица; петна по плеврите; крило затъмнено отпред; 15–20 mm (8)",
+    "Episyrphus": "Задният крилен ръб с тъмни точковидни склеренхими; мезанепистернит 1 окосмен; метастернум окосмен; двойни черни ленти по T3–T4 (2–4)",
+    "Eriozona": "Птеростигма бледожълта; T5 и част от T4 ярко жълти; прилича на земна пчела (25)",
+    "Leucozona": "Очи окосмени; T2 с много големи светли петна (27), или крило с тъмно петно, птеростигма тъмна, T4–T5 черни (25)",
+    "Melanostoma": "Метастернум редуциран; ♂ предни крака без особености; ♀ триъгълни петна; лице и скутелум черни (15)",
+    "Paragus": "Лице в профил без вдлъбнатина, калус почти липсва; очи с къси косми; 4–8 mm (5–6)",
+    "Pyrophaena": "Абдомен сплеснат и бухалковиден; жълто-оранжеви петна, не триъгълни (13)",
+    "Scaeva": "Очи окосмени; основната половина на крилото с големи голи участъци; метастернум гол (31)",
+    "Spazigaster": "Ариста окосмена (косми по-дълги от диаметъра); ♂ задна тибия с изрязване и силна извивка (10)",
+    "Sphaerophoria": "Абдомен с успоредни страни; метастернум окосмен (22–23)",
+    "Syrphus": "Долният лоб на сквамата отгоре с дълги жълти косми (при S. nitidifrons може да са много редки) (32)",
+    "Xanthandrus": "Лице и скутелум черни; абдомен овален с големи оранжеви петна; 10–13 mm (12)",
+    "Anasimyia": "Разстоянието задно оцелус – око > диаметъра на оцелуса; лицето не е заострен конус; задно бедро жълто отгоре в основните ¾ (53–54)",
+    "Eristalinus": "r1 затворена; очи с петна или ивици; ариста гола (46–47)",
+    "Eristalis": "r1 затворена; очи едноцветни; ариста обикновено пераста или пубесцентна (46–47)",
+    "Helophilus": "r1 отворена; светъл рисунък по мезоскутума; очи голи; антени черни; лице с гола средна ивица; хипоплевра без дълги косми (48–52)",
+    "Mesembrius": "Базитарзус III с микроскопични бухалковидни косми; хипоплевра с дълги вълнисти косми; ♂ очи допрени (51)",
+    "Myathropa": "Рисунък по мезоскутума; очи окосмени; R4+5 силно извита (49)",
+    "Blera": "Скутелум с дълги косми; лице предимно жълто, с вълнообразен профил; метастернум гол (71, 74, 117)",
+    "Brachypalpoides": "T3 оранжево-червен; крака изцяло черни (81–83)",
+    "Brachypalpus": "Прилича на пчела; мезоскутум изцяло лъскав; метастернум гол (75–76)",
+    "Caliprobola": "Задно бедро без шипове; тяло металнозелено, без жълти петна (78, 120)",
+    "Callicera": "Антени по-дълги от главата, ариста на върха; R4+5 почти права; очи окосмени (56, 59)",
+    "Ceriana": "Антени на дълъг фронтален израстък; висяща жилка в r5 (59–60)",
+    "Criorhina": "Лице черно/тъмно; метастернум с дълги косми; R1 успоредна и долепена до костата (117–118)",
+    "Ferdinandea": "Лицева ивица; лице жълто; очи окосмени; абдомен бронзов; затъмнение около r-m (104)",
+    "Katara": "Лунула без средно рамо; костата свършва преди върха на крилото; ♂ очи разделени (116)",
+    "Merodon": "M1 рекурентна; r5 дълбоко вдлъбната; триъгълен израстък на върха на задното бедро (68–69)",
+    "Milesia": "Жълт рисунък по гърдите; r1 затворена; прилича на стършел (77, 84)",
+    "Pocota": "Прилича на земна пчела; скутелум с дълги черни косми; лице вдлъбнато (74–75)",
+    "Psarus": "Дълги антени, ариста отгоре; абдомен без светли петна, червено-черен (56–58)",
+    "Rhingia": "Лице, издадено като „клюн“ (97)",
+    "Sericomyia": "Вкл. sg. Arctophila: ариста пераста; r1 отворена; M1 успоредна на ръба; жълти петна или, при Arctophila, гъсти косми (61–65)",
+    "Spilomyia": "Очи с петна и ивица; задно бедро с шипест израстък преди върха (72, 85)",
+    "Syritta": "Задно бедро удебелено, с шипове, червено-черно; мезоскутум със странично напрашване (80)",
+    "Temnostoma": "Жълт рисунък; r1 отворена; задно бедро без израстък; прилича на оса (84–85)",
+    "Volucella": "Ариста пераста; r1 затворена; M1 се извива към предния ръб (64)",
+    "Xylota": "Задно бедро с шипове; метастернум без косми; T3 поне отчасти черен или крака със светли тибии и тарзуси (79–83)",
+    "Microdon": "Висяща жилка от R4+5 в r5; антени по-дълги от ширината на главата в профил, 1-во членче по-дълго от 2-рото; лице изпъкнало, без калус; метален отблясък (1–3)"
+};
+
+    function openModal(item) {
+      modalTitle.textContent = item.name;
+      modalDescription.textContent = genusDescriptions[item.name] ||
+        "За този род няма описание в предоставения PDF файл.";
+      modal.classList.add("open");
+      document.body.style.overflow = "hidden";
+      modalClose.focus();
+    }
+
+    function closeModal() {
+      modal.classList.remove("open");
+      document.body.style.overflow = "";
+    }
+
+    modalClose.addEventListener("click", closeModal);
+    modal.addEventListener("click", event => {
+      if (event.target === modal) closeModal();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && modal.classList.contains("open")) closeModal();
+    });
 
     function render() {
       const term = search.value.trim().toLocaleLowerCase("bg");
@@ -99,6 +209,16 @@
       filtered.forEach(item => {
         const card = document.createElement("article");
         card.className = "card";
+        card.tabIndex = 0;
+        card.setAttribute("role", "button");
+        card.setAttribute("aria-label", `Отвори описание на ${item.name}`);
+        card.addEventListener("click", () => openModal(item));
+        card.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openModal(item);
+          }
+        });
 
         const frame = document.createElement("div");
         frame.className = "image-frame";
