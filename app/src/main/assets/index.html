@@ -2,53 +2,77 @@
 <html lang="bg">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f6f8">
   <title>Галерия на родовете</title>
   <style>
     * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
     body {
-      margin: 0; padding: 28px;
-      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
-      color: #202a35; background: #f3f6f8;
+      margin: 0;
+      padding: 24px;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #202a35;
+      background: #f3f6f8;
     }
-    header { max-width: 1200px; margin: 0 auto 24px; }
-    h1 { margin: 0 0 8px; font-size: clamp(24px, 4vw, 36px); }
-    p { margin: 0 0 18px; color: #5b6672; }
+    header, #gallery { width: 100%; max-width: 1200px; margin-left: auto; margin-right: auto; }
+    header { margin-bottom: 22px; }
+    h1 { margin: 0 0 8px; font-size: clamp(24px, 4vw, 36px); line-height: 1.2; }
+    p { margin: 0 0 18px; color: #5b6672; line-height: 1.45; }
     #search {
-      width: 100%; max-width: 440px; padding: 12px 14px;
-      border: 1px solid #cbd4dc; border-radius: 10px; font-size: 16px;
-      background: white;
+      display: block; width: 100%; max-width: 440px; min-height: 46px;
+      padding: 11px 14px; border: 1px solid #cbd4dc; border-radius: 10px;
+      font-size: 16px; background: white;
     }
     #count { margin-top: 12px; font-size: 14px; color: #687582; }
     #gallery {
-      max-width: 1200px; margin: 22px auto 0;
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
       gap: 18px;
     }
     .card {
-      overflow: hidden; background: white; border-radius: 14px;
+      min-width: 0; overflow: hidden; background: white; border-radius: 14px;
       box-shadow: 0 3px 14px #172b3a12; border: 1px solid #e3e9ee;
     }
-    .card img {
-      display: block; width: 100%; height: 190px; object-fit: cover;
-      background: #e8edf0;
+    /* contain показва цялото изображение, без да отрязва краищата му */
+    .image-frame {
+      width: 100%; height: 220px; padding: 8px;
+      display: flex; align-items: center; justify-content: center;
+      background: #f7f9fa;
     }
-    .card h2 { margin: 0; padding: 13px 15px 16px; font-size: 18px; }
+    .card img {
+      display: block; width: 100%; height: 100%;
+      object-fit: contain; object-position: center;
+    }
+    .card h2 {
+      margin: 0; padding: 12px 14px 15px; font-size: 18px;
+      line-height: 1.25; overflow-wrap: anywhere;
+    }
     .empty { grid-column: 1 / -1; padding: 30px; text-align: center; color: #687582; }
-    @media (max-width: 520px) { body { padding: 18px 12px; } }
+    @media (max-width: 600px) {
+      body { padding: 16px 10px calc(20px + env(safe-area-inset-bottom)); }
+      header { margin-bottom: 16px; }
+      #gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .image-frame { height: clamp(135px, 42vw, 210px); padding: 5px; }
+      .card { border-radius: 11px; }
+      .card h2 { padding: 10px; font-size: 16px; }
+    }
+    @media (max-width: 350px) {
+      #gallery { grid-template-columns: 1fr; }
+      .image-frame { height: 230px; }
+    }
   </style>
 </head>
 <body>
   <header>
     <h1>Галерия на родовете</h1>
     <p>Разгледай изображенията и използвай търсачката, за да намериш род.</p>
-    <input id="search" type="search" placeholder="Търси род…">
-    <div id="count"></div>
+    <input id="search" type="search" placeholder="Търси род…" aria-label="Търси род">
+    <div id="count" aria-live="polite"></div>
   </header>
 
   <main id="gallery"></main>
 
-  <!-- Зарежда масива от data2.js -->
   <script src="data2.js"></script>
   <script>
     const gallery = document.getElementById("gallery");
@@ -76,15 +100,20 @@
         const card = document.createElement("article");
         card.className = "card";
 
+        const frame = document.createElement("div");
+        frame.className = "image-frame";
+
         const img = document.createElement("img");
         img.src = item.img;
         img.alt = item.name;
         img.loading = "lazy";
+        img.decoding = "async";
 
         const title = document.createElement("h2");
         title.textContent = item.name;
 
-        card.append(img, title);
+        frame.appendChild(img);
+        card.append(frame, title);
         gallery.appendChild(card);
       });
     }
